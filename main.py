@@ -170,6 +170,17 @@ def get_block(size):
     surface.blit(image, (0,0), rect)
     return pygame.transform.scale2x(surface)
 
+def get_finish():
+    h = 1000
+    w = 800
+    path = join("assets", "Items", "Checkpoints","End","End.png")
+    image = pygame.image.load(path).convert_alpha()
+    surface = pygame.Surface((64, 64), pygame.SRCALPHA, 32)
+    rect = pygame.Rect(0, 0, 64, 64)
+    surface.blit(image, (0,0), rect)
+    return pygame.transform.scale_by(surface, 1.5)
+    # return surface
+
 class Block(Object):
     def __init__(self, x, y, size):
         super().__init__(x, y, size, size)
@@ -180,7 +191,7 @@ class Block(Object):
 class Finish(Object):
     def __init__(self, x, y, size):
         super().__init__(x, y, size, size, "finish")
-        block = get_block(size)
+        block = get_finish()
         self.image.blit(block, (0,0))
         self.mask = pygame.mask.from_surface(self.image)
 
@@ -261,22 +272,46 @@ def movement(player, objects):
         if obj and obj.name == "finish":
             print("finish line reached")
 
+def generate_map(floor, block_size):
+    floor_dimension = HEIGHT + 30
+    # [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
+
+    m = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size)]
+
+    x = 0
+    addition = 100
+    y = floor_dimension - block_size*2
+    map = [*floor, Block(x, y, block_size)]
+    for i in range(0, 30):
+        x = -1 * random.randrange(x-block_size*3, x+block_size*3, block_size)
+        # y = random.randrange(y-block_size*3, y+block_size*3, block_size)
+        y -= addition
+        if i > 20:
+            addition += 20
+        map.append(Block(x,y, block_size))
+
+    finish_line = Finish(x+50, y+50, block_size)
+    map.append(finish_line)
+    return map
+
 def main(window):
     clock = pygame.time.Clock()
     bg, bg_img = get_bg("Green.png")
     floor_dimension = HEIGHT + 30
     run = True
-    player = Player(50, floor_dimension - 50, 50, 50)
-    block_size = 96
-    fire = Fire(500, floor_dimension - block_size - 64, 16, 32)
-    finish_line = Finish(400, 300, block_size)
-    fire.on()
-    floor = [Block(i*block_size, floor_dimension - block_size, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
-    # floor_layer2 = [Block(i*block_size, floor_dimension - block_size*2, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
-    # blocks = [Block(0,HEIGHT - block_size, block_size)]
     offset_x = 0
     offset_y = 0
-    objects = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
+    player = Player(50, floor_dimension - 50, 50, 50)
+    block_size = 96
+    # floor_layer2 = [Block(i*block_size, floor_dimension - block_size*2, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
+    # blocks = [Block(0,HEIGHT - block_size, block_size)]
+    
+    # fire = Fire(500, floor_dimension - block_size - 64, 16, 32)
+    # fire.on()
+    # finish_line = Finish(400, 300, block_size)
+    floor = [Block(i*block_size, floor_dimension - block_size, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
+    objects = generate_map(floor=floor, block_size=block_size)
+    # objects = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     scroll_area_w = 200
     scroll_area_h = 120
     while run:
@@ -289,7 +324,7 @@ def main(window):
                 if event.key == pygame.K_SPACE and player.jump_count < 2:
                     player.jump()
         player.loop(FPS)
-        fire.loop()
+        # fire.loop()
         movement(player, objects)
         # collision_vertical(player, floor, 1)
         draw(window, bg, bg_img, player, objects, offset_x, offset_y)
