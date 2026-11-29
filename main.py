@@ -2,6 +2,7 @@ import pygame
 import os, random, math
 from os import listdir
 from os.path import isfile, join
+import time
 
 BG_COLOR = (255, 255, 255)
 WIDTH, HEIGHT = 1000, 800
@@ -278,19 +279,33 @@ def generate_map(floor, block_size):
 
     m = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size)]
 
-    x = 0
+    x = -block_size + 100
     addition = 100
+    potion = 0
+    x_variation = x+block_size*4
     y = floor_dimension - block_size*2
     map = [*floor, Block(x, y, block_size)]
     for i in range(0, 30):
-        x = -1 * random.randrange(x-block_size*3, x+block_size*3, block_size)
+        last_x = x
+        x = random.randrange(x-block_size*4, x+block_size*4, block_size)
+        if abs(last_x - x) > block_size*2:
+            x = last_x + block_size*3
+        if last_x == x:
+            x += block_size
         # y = random.randrange(y-block_size*3, y+block_size*3, block_size)
-        y -= addition
+        y -= block_size*2
+        # x *= -1
         if i > 20:
             addition += 20
         map.append(Block(x,y, block_size))
+        if potion == 1:
+            potion = 0
+            fire = Fire(x, y, 16, 32)
+            map.append(fire)
+            fire.on()
+        potion+=0.1
 
-    finish_line = Finish(x+50, y+50, block_size)
+    finish_line = Finish(x-block_size, y-50, block_size)
     map.append(finish_line)
     return map
 
@@ -299,10 +314,11 @@ def main(window):
     bg, bg_img = get_bg("Green.png")
     floor_dimension = HEIGHT + 30
     run = True
-    offset_x = 0
-    offset_y = 0
-    player = Player(50, floor_dimension - 50, 50, 50)
+    offset_x = -150
+    offset_y = -80
     block_size = 96
+
+    player = Player(100, floor_dimension - block_size*5, 50, 50)
     # floor_layer2 = [Block(i*block_size, floor_dimension - block_size*2, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
     # blocks = [Block(0,HEIGHT - block_size, block_size)]
     
@@ -325,6 +341,7 @@ def main(window):
                     player.jump()
         player.loop(FPS)
         # fire.loop()
+                  
         movement(player, objects)
         # collision_vertical(player, floor, 1)
         draw(window, bg, bg_img, player, objects, offset_x, offset_y)
