@@ -184,7 +184,7 @@ def get_finish():
 
 class Block(Object):
     def __init__(self, x, y, size):
-        super().__init__(x, y, size, size)
+        super().__init__(x, y, size, size, "block")
         block = get_block(size)
         self.image.blit(block, (0,0))
         self.mask = pygame.mask.from_surface(self.image)
@@ -196,13 +196,12 @@ class Finish(Object):
         self.image.blit(block, (0,0))
         self.mask = pygame.mask.from_surface(self.image)
 
-
+# print(load_sprites("Green Traps", "Fire", 64, 32))
 class Fire(Object):
     ANIMATION_DELAY = 3
     def __init__(self, x, y, width, height):
         super().__init__(x, y, width, height, "fire")
         self.fire = load_sprites("Green Traps", "Fire", width, height)
-        print(self.fire)
         self.image = self.fire["off"][0]
         self.animation_count = 0
         self.animation_name = "off"
@@ -222,6 +221,15 @@ class Fire(Object):
         self.mask = pygame.mask.from_surface(self.image)
         if self.animation_count // self.ANIMATION_DELAY > len(sprites):
             self.animation_count = 0
+
+class Platform(Object):
+    ANIMATION_DELAY = 3
+    def __init__(self, x, y, width, height):
+        super().__init__(x, y, width, height, "platform")
+        self.platform = load_sprites("Traps", "Platforms", width, height)
+        self.image = self.platform["Brown Off"][0]
+        self.animation_count = 0
+        self.animation_name = "off"
 
 def draw(window, bg_list, img, player, objects, offset_x, offset_y):
     for tile in bg_list:
@@ -270,13 +278,18 @@ def movement(player, objects):
     for obj in to_check:
         if obj and obj.name == "fire":
             player.is_hit()
+        if obj and obj.name == "platform":
+            player.jump_intensity += 1
+            player.jump()
+        if obj and obj.name == "block":
+            player.jump_intensity = 10
         if obj and obj.name == "finish":
             print("finish line reached")
 
 def generate_map(floor, block_size):
     floor_dimension = HEIGHT + 30
     # [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
-
+    
     m = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size)]
 
     x = -block_size + 100
@@ -290,23 +303,32 @@ def generate_map(floor, block_size):
         x = random.randrange(x-block_size*4, x+block_size*4, block_size)
         if abs(last_x - x) > block_size*2:
             x = last_x + block_size*3
+            if random.randint(0,2) % 2 == 0:
+                platform = Platform(x, y+block_size, 32, 8)
+                # fire.on()
+                map.append(platform)
         if last_x == x:
             x += block_size
+            if random.randint(0,2) % 2 == 0:
+                platform = Platform(x, y+block_size, 32, 8)
+                # fire.on()
+                map.append(platform)
         # y = random.randrange(y-block_size*3, y+block_size*3, block_size)
         y -= block_size*2
         # x *= -1
         if i > 20:
             addition += 20
         map.append(Block(x,y, block_size))
-        if potion == 1:
-            potion = 0
-            fire = Fire(x, y, 16, 32)
-            map.append(fire)
-            fire.on()
+        # if potion == 1:
+        #     potion = 0
+        #     fire = Fire(x, y, 16, 32)
+        #     map.append(fire)
+        #     fire.on()
         potion+=0.1
 
     finish_line = Finish(x-block_size, y-50, block_size)
     map.append(finish_line)
+    # fire.loop()
     return map
 
 def main(window):
@@ -325,7 +347,7 @@ def main(window):
     # fire = Fire(500, floor_dimension - block_size - 64, 16, 32)
     # fire.on()
     # finish_line = Finish(400, 300, block_size)
-    floor = [Block(i*block_size, floor_dimension - block_size, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
+    floor = [Block(i*block_size, floor_dimension - block_size, block_size) for i in range(-WIDTH//block_size*30, (WIDTH*2)//block_size*30)]
     objects = generate_map(floor=floor, block_size=block_size)
     # objects = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     scroll_area_w = 200
