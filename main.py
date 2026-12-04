@@ -202,25 +202,27 @@ class Finish(Object):
 
 # print(load_sprites("Green Traps", "Fire", 64, 32))
 class Saw(Object):
-    ANIMATION_DELAY = 3
+    ANIMATION_DELAY = 1
     def __init__(self, x, y, width, height):
-        super().__init__(x, y, width, height, "fire")
+        super().__init__(x, y, width, height, "saw")
         self.x = x
         self.y = y
-        self.fire = load_sprites("Traps", "Saw", width, height)
-        self.image = self.fire["on"][0]
+        self.saw = load_sprites("Traps", "Saw", width, height)
         self.animation_count = 0
         self.animation_name = "on"
+        self.sprites = self.saw[self.animation_name]
+        self.image = self.saw["on"][self.animation_count]
+
     
     def loop(self):
-        sprites = self.fire[self.animation_name]
+        sprites = self.saw[self.animation_name]
         sprite_index = (self.animation_count // self.ANIMATION_DELAY) % len(sprites)
         self.image = sprites[sprite_index]
         self.animation_count += 1
-        self.rect = self.image.get_rect(topleft=(self.rect.x, self.rect.y))
-        self.mask = pygame.mask.from_surface(self.image)
         if self.animation_count // self.ANIMATION_DELAY > len(sprites):
             self.animation_count = 0
+        
+
 
 class Platform(Object):
     ANIMATION_DELAY = 3
@@ -278,7 +280,7 @@ def movement(player, objects):
     collide_vertical = collision_vertical(player, objects, player.y_vel)
     to_check = [collide_left, collide_right, *collide_vertical]
     for obj in to_check:
-        if obj and obj.name == "fire":
+        if obj and obj.name == "saw":
             player.is_hit()
         if obj and obj.name == "platform":
             if player.y_vel == 0:
@@ -384,7 +386,6 @@ def main(window):
             platform += 1
         else:
             other += 1
-            print(i)
     # print(block, platform, other)
     # objects = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     scroll_area_w = 200
@@ -414,6 +415,18 @@ def main(window):
         #     else:
         #         pass
         saw.loop()
+        for i in objects:
+            if isinstance(i, Saw):
+                i.loop()
+                # if i.animation_count < len(i.sprites) - 1:
+                #     i.animation_count += 1
+                #     i.image = i.animation_count
+                #     i.image = i.saw["on"][i.animation_count]
+                #     # print(i.image)
+                # else:
+                #     i.animation_count = 0
+                #     i.image = i.saw["on"][i.animation_count]
+                #     # print("set 0")
         movement(player, objects)
         # collision_vertical(player, floor, 1)
         draw(window, bg, bg_img, player, objects, offset_x, offset_y)
