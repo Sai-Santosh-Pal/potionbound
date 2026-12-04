@@ -279,8 +279,12 @@ def movement(player, objects):
         if obj and obj.name == "fire":
             player.is_hit()
         if obj and obj.name == "platform":
-            player.jump_intensity += 1
-            player.jump()
+            if player.y_vel == 0:
+                player.jump_intensity = 13
+                player.jump()
+            elif player.y_vel > 5:
+                player.jump_intensity = -10
+                player.jump()
         if obj and obj.name == "block":
             player.jump_intensity = 10
         if obj and obj.name == "finish":
@@ -290,8 +294,6 @@ def generate_map(floor, block_size):
     floor_dimension = HEIGHT + 30
     # [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     
-    m = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size)]
-
     x = -block_size + 100
     addition = 100
     potion = 0
@@ -301,18 +303,30 @@ def generate_map(floor, block_size):
     for i in range(0, 30):
         last_x = x
         x = random.randrange(x-block_size*4, x+block_size*4, block_size)
+        if random.randint(0, 3) % 2 == 0:
+            next_block = Block(x-block_size*2, y, block_size)
+            x -= 3*block_size
+            map.append(next_block)
+        if random.randint(0, 15) % 3 == 0:
+            x -= 5*block_size
+            next_block = Block(x-block_size*3, y, block_size)
+            map.append(next_block)
         if abs(last_x - x) > block_size*2:
             x = last_x + block_size*3
             if random.randint(0,2) % 2 == 0:
-                platform = Platform(x, y+block_size, 32, 8)
-                # fire.on()
+                platform = Platform(x-block_size*3, y-block_size*3, 32, 8)
                 map.append(platform)
+                other = Block(x+block_size, y, block_size)
+                last_x -= block_size
+                map.append(other)
         if last_x == x:
             x += block_size
             if random.randint(0,2) % 2 == 0:
-                platform = Platform(x, y+block_size, 32, 8)
-                # fire.on()
+                platform = Platform(x-block_size*3, y-block_size*3, 32, 8)
                 map.append(platform)
+                other = Block(x+block_size, y, block_size)
+                last_x -= block_size
+                map.append(other)
         # y = random.randrange(y-block_size*3, y+block_size*3, block_size)
         y -= block_size*2
         # x *= -1
