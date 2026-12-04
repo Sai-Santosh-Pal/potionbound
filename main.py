@@ -185,6 +185,8 @@ def get_finish():
 class Block(Object):
     def __init__(self, x, y, size):
         super().__init__(x, y, size, size, "block")
+        self.x = x
+        self.y = y
         block = get_block(size)
         self.image.blit(block, (0,0))
         self.mask = pygame.mask.from_surface(self.image)
@@ -192,25 +194,23 @@ class Block(Object):
 class Finish(Object):
     def __init__(self, x, y, size):
         super().__init__(x, y, size, size, "finish")
+        self.x = x
+        self.y = y
         block = get_finish()
         self.image.blit(block, (0,0))
         self.mask = pygame.mask.from_surface(self.image)
 
 # print(load_sprites("Green Traps", "Fire", 64, 32))
-class Fire(Object):
+class Saw(Object):
     ANIMATION_DELAY = 3
     def __init__(self, x, y, width, height):
         super().__init__(x, y, width, height, "fire")
-        self.fire = load_sprites("Green Traps", "Fire", width, height)
-        self.image = self.fire["off"][0]
+        self.x = x
+        self.y = y
+        self.fire = load_sprites("Traps", "Saw", width, height)
+        self.image = self.fire["on"][0]
         self.animation_count = 0
-        self.animation_name = "off"
-
-    def on(self):
         self.animation_name = "on"
-
-    def off(self):
-        self.animation_name = "off"
     
     def loop(self):
         sprites = self.fire[self.animation_name]
@@ -226,6 +226,8 @@ class Platform(Object):
     ANIMATION_DELAY = 3
     def __init__(self, x, y, width, height):
         super().__init__(x, y, width, height, "platform")
+        self.x = x
+        self.y = y
         self.platform = load_sprites("Traps", "Platforms", width, height)
         self.image = self.platform["Brown Off"][0]
         self.animation_count = 0
@@ -290,7 +292,7 @@ def movement(player, objects):
         if obj and obj.name == "finish":
             print("finish line reached")
 
-def generate_map(floor, block_size):
+def generate_map(floor, block_size, game_size):
     floor_dimension = HEIGHT + 30
     # [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     
@@ -300,7 +302,8 @@ def generate_map(floor, block_size):
     x_variation = x+block_size*4
     y = floor_dimension - block_size*2
     map = [*floor, Block(x, y, block_size)]
-    for i in range(0, 30):
+    half_block = block_size / 2
+    for i in range(0, game_size):
         last_x = x
         x = random.randrange(x-block_size*4, x+block_size*4, block_size)
         if random.randint(0, 3) % 2 == 0:
@@ -314,7 +317,7 @@ def generate_map(floor, block_size):
         if abs(last_x - x) > block_size*2:
             x = last_x + block_size*3
             if random.randint(0,2) % 2 == 0:
-                platform = Platform(x-block_size*3, y-block_size*3, 32, 8)
+                platform = Platform(x-block_size*3, y-half_block*3, 32, 8)
                 map.append(platform)
                 other = Block(x+block_size, y, block_size)
                 last_x -= block_size
@@ -322,7 +325,7 @@ def generate_map(floor, block_size):
         if last_x == x:
             x += block_size
             if random.randint(0,2) % 2 == 0:
-                platform = Platform(x-block_size*3, y-block_size*3, 32, 8)
+                platform = Platform(x-block_size*3, y-half_block*3, 32, 8)
                 map.append(platform)
                 other = Block(x+block_size, y, block_size)
                 last_x -= block_size
@@ -347,7 +350,7 @@ def generate_map(floor, block_size):
 
 def main(window):
     clock = pygame.time.Clock()
-    bg, bg_img = get_bg("Green.png")
+    bg, bg_img = get_bg("Brown.png")
     floor_dimension = HEIGHT + 30
     run = True
     offset_x = -150
@@ -362,7 +365,27 @@ def main(window):
     # fire.on()
     # finish_line = Finish(400, 300, block_size)
     floor = [Block(i*block_size, floor_dimension - block_size, block_size) for i in range(-WIDTH//block_size*30, (WIDTH*2)//block_size*30)]
-    objects = generate_map(floor=floor, block_size=block_size)
+    objects = generate_map(floor=floor, block_size=block_size, game_size=32)
+    block = 0
+    platform = 0
+    other = 0
+    for i in objects:
+        if type(i) == type(Block(block_size, floor_dimension - block_size, block_size)):
+            usable_x = objects[objects.index(i) - 1].x
+            usable_y = objects[objects.index(i) - 1].y
+            # print(i)
+            if usable_y < 200:
+                if random.randint(0, 2) % 2 == 0:
+                    saw = Saw(usable_x - 50, usable_y - 64, 38, 38)
+                    saw.loop()
+                    objects.append(saw)
+            block += 1
+        elif type(i) == type(Platform(block_size, floor_dimension - block_size, 32, 8)):
+            platform += 1
+        else:
+            other += 1
+            print(i)
+    # print(block, platform, other)
     # objects = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     scroll_area_w = 200
     scroll_area_h = 120
@@ -376,8 +399,21 @@ def main(window):
                 if event.key == pygame.K_SPACE and player.jump_count < 2:
                     player.jump()
         player.loop(FPS)
-        # fire.loop()
-                  
+        # for i in objects:
+        #     if type(i) == type(Block(block_size, floor_dimension - block_size, block_size)):
+        #         usable_x = objects[objects.index(i) - 1].x
+        #         usable_y = objects[objects.index(i) - 1].y
+        #         # print(i)
+        #         if usable_y < 200:
+        #             if random.randint(0, 2) % 2 == 0:
+        #                 saw = Saw(usable_x - 50, usable_y - 64, 38, 38)
+        #                 objects.append(saw)
+        #                 saw.loop()
+        #     elif type(i) == type(Platform(block_size, floor_dimension - block_size, 32, 8)):
+        #         pass
+        #     else:
+        #         pass
+        saw.loop()
         movement(player, objects)
         # collision_vertical(player, floor, 1)
         draw(window, bg, bg_img, player, objects, offset_x, offset_y)
