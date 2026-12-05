@@ -62,6 +62,7 @@ class Player(pygame.sprite.Sprite):
         self.rect = pygame.Rect(x, y, width, height)
         self.x_vel = 0
         self.y_vel = 0
+        self.x_acc = 1
         self.mask = None
         self.direction = "left"
         self.animation_count = 0
@@ -70,6 +71,7 @@ class Player(pygame.sprite.Sprite):
         self.jump_intensity = 10
         self.hit = False 
         self.hit_count = 0
+        self.speed_potion = 0
 
     def is_hit(self):
         self.hit = True
@@ -87,13 +89,13 @@ class Player(pygame.sprite.Sprite):
         self.rect.y += dy
 
     def move_left(self, vel):
-        self.x_vel = -vel
+        self.x_vel = -vel * self.x_acc
         if self.direction != "left":
             self.direction = "left"
             self.animation_count = 0
 
     def move_right(self, vel):
-        self.x_vel = vel
+        self.x_vel = vel * self.x_acc
         if self.direction != "right":
             self.direction = "right"
             self.animation_count = 0
@@ -222,7 +224,27 @@ class Saw(Object):
         if self.animation_count // self.ANIMATION_DELAY > len(sprites):
             self.animation_count = 0
         
-
+class SpeedPotion(Object):
+    ANIMATION_DELAY = 1
+    def __init__(self, x, y, width, height):
+        super().__init__(x, y, width, height, "speed_potion")
+        self.x = x
+        self.y = y
+        self.show = True
+        self.speed_potion = load_sprites("Potions", "", width, height)
+        self.animation_count = 0
+        self.animation_name = "green_hexagon"
+        self.addon = 0.01
+        self.sprites = self.speed_potion[self.animation_name]
+        self.image = self.speed_potion[self.animation_name][self.animation_count]
+    
+    def loop(self):
+        sprites = self.speed_potion[self.animation_name]
+        sprite_index = (self.animation_count // self.ANIMATION_DELAY) % len(sprites)
+        self.image = sprites[sprite_index]
+        self.animation_count += 1
+        if self.animation_count // self.ANIMATION_DELAY > len(sprites):
+            self.animation_count = 0
 
 class Platform(Object):
     ANIMATION_DELAY = 3
@@ -279,8 +301,10 @@ def movement(player, objects):
         player.move_right(player_vel)
     collide_vertical = collision_vertical(player, objects, player.y_vel)
     to_check = [collide_left, collide_right, *collide_vertical]
+    count = 0
     for obj in to_check:
         if obj and obj.name == "saw":
+            player.x_vel -= 5
             player.is_hit()
         if obj and obj.name == "platform":
             if player.y_vel == 0:
@@ -289,10 +313,14 @@ def movement(player, objects):
             elif player.y_vel > 5:
                 player.jump_intensity = -10
                 player.jump()
+        if obj and obj.name == "speed_potion":
+            player.x_acc += obj.addon 
+            obj.addon = 0 
         if obj and obj.name == "block":
             player.jump_intensity = 10
         if obj and obj.name == "finish":
             print("finish line reached")
+        count += 1
 
 def generate_map(floor, block_size, game_size):
     floor_dimension = HEIGHT + 30
@@ -381,6 +409,10 @@ def main(window):
                     saw = Saw(usable_x - 50, usable_y - 64, 38, 38)
                     saw.loop()
                     objects.append(saw)
+                elif random.randint(0, 5) % 2 == 0:
+                    speed = SpeedPotion(usable_x + 35, usable_y - 64 + 16, 16, 16)
+                    speed.loop()
+                    objects.append(speed)
             block += 1
         elif type(i) == type(Platform(block_size, floor_dimension - block_size, 32, 8)):
             platform += 1
@@ -415,9 +447,14 @@ def main(window):
         #     else:
         #         pass
         saw.loop()
+        speed.loop()
         for i in objects:
-            if isinstance(i, Saw):
+            if isinstance(i, Saw) or isinstance(i, SpeedPotion):
                 i.loop()
+            if isinstance(i, SpeedPotion):
+                if i.addon == 0:
+                    objects.pop(objects.index(i))
+                
                 # if i.animation_count < len(i.sprites) - 1:
                 #     i.animation_count += 1
                 #     i.image = i.animation_count
