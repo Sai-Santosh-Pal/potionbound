@@ -51,6 +51,23 @@ def load_sprites(dir1, dir2, w, h, d=False):
 
 load_sprites('MainCharacters', 'MaskDude', 10, 10)
 
+class Hearts(pygame.sprite.Sprite):
+    SPRITES = load_sprites("Heart", "", 81, 81)
+    ANIMATION_DELAY = 5
+
+    def __init__(self, x, y, width, height, player):
+        super().__init__()
+        self.rect = pygame.Rect(x, y, width, height)
+        self.player = player
+        self.sprite = self.SPRITES["heart"][0]
+        self.sprite = pygame.transform.scale(self.sprite, (30, 30))
+
+
+    def draw(self, window, offset_x, offset_y):
+        # print(self.SPRITES)
+        for i in range(0, self.player.health):
+            window.blit(self.sprite, (30 + i*32,64))
+
 class Player(pygame.sprite.Sprite):
     COLOR = (255, 0, 0)
     GRAVITY = 1
@@ -72,13 +89,15 @@ class Player(pygame.sprite.Sprite):
         self.hit = False 
         self.hit_count = 0
         self.speed_potion = 0
-
+        self.y_addon = 1
+        self.health = 10
+        
     def is_hit(self):
         self.hit = True
         self.hit_count = 0
 
     def jump(self):
-        self.y_vel = -self.GRAVITY * self.jump_intensity
+        self.y_vel = -self.GRAVITY * self.jump_intensity * self.y_addon
         self.animation_count = 0
         self.jump_count += 1
         if self.jump_count == 1:
@@ -152,6 +171,7 @@ class Player(pygame.sprite.Sprite):
         self.sprite = sprites[sprite_index]
         self.animation_count += 1
         self.update()
+
 
 class Object(pygame.sprite.Sprite):
     def __init__(self, x, y, width, height, name=None):
@@ -234,12 +254,35 @@ class SpeedPotion(Object):
         self.speed_potion = load_sprites("Potions", "", width, height)
         self.animation_count = 0
         self.animation_name = "green_hexagon"
-        self.addon = 0.01
+        self.addon = 0.1
         self.sprites = self.speed_potion[self.animation_name]
         self.image = self.speed_potion[self.animation_name][self.animation_count]
     
     def loop(self):
         sprites = self.speed_potion[self.animation_name]
+        sprite_index = (self.animation_count // self.ANIMATION_DELAY) % len(sprites)
+        self.image = sprites[sprite_index]
+        self.animation_count += 1
+        if self.animation_count // self.ANIMATION_DELAY > len(sprites):
+            self.animation_count = 0
+
+
+class JumpPotion(Object):
+    ANIMATION_DELAY = 1
+    def __init__(self, x, y, width, height):
+        super().__init__(x, y, width, height, "jump_potion")
+        self.x = x
+        self.y = y
+        self.show = True
+        self.jump_potion = load_sprites("Potions", "", width, height)
+        self.animation_count = 0
+        self.animation_name = "red_hexagon"
+        self.addon = 0.1
+        self.sprites = self.jump_potion[self.animation_name]
+        self.image = self.jump_potion[self.animation_name][self.animation_count]
+    
+    def loop(self):
+        sprites = self.jump_potion[self.animation_name]
         sprite_index = (self.animation_count // self.ANIMATION_DELAY) % len(sprites)
         self.image = sprites[sprite_index]
         self.animation_count += 1
@@ -257,13 +300,15 @@ class Platform(Object):
         self.animation_count = 0
         self.animation_name = "off"
 
-def draw(window, bg_list, img, player, objects, offset_x, offset_y):
+def draw(window, bg_list, img, player, hearts,objects, offset_x, offset_y):
     for tile in bg_list:
         window.blit(img, tuple(tile))
     for obj in objects:
         obj.draw(window, offset_x, offset_y)
     player.draw(window, offset_x, offset_y)
+    hearts.draw(window, offset_x, offset_y)
     pygame.display.update()
+
 
 def collision_vertical(player, objects, dy):
     collided = []
@@ -305,6 +350,10 @@ def movement(player, objects):
     for obj in to_check:
         if obj and obj.name == "saw":
             player.x_vel -= 5
+            player.jump_intensity = 10
+            player.x_acc = 1
+            player.y_addon = 1
+            player.health -= 1
             player.is_hit()
         if obj and obj.name == "platform":
             if player.y_vel == 0:
@@ -316,6 +365,9 @@ def movement(player, objects):
         if obj and obj.name == "speed_potion":
             player.x_acc += obj.addon 
             obj.addon = 0 
+        if obj and obj.name == "jump_potion":
+            player.y_addon += obj.addon
+            obj.addon = 0
         if obj and obj.name == "block":
             player.jump_intensity = 10
         if obj and obj.name == "finish":
@@ -388,6 +440,7 @@ def main(window):
     block_size = 96
 
     player = Player(100, floor_dimension - block_size*5, 50, 50)
+    hearts = Hearts(100, 100, 81, 81, player)
     # floor_layer2 = [Block(i*block_size, floor_dimension - block_size*2, block_size) for i in range(-WIDTH//block_size, (WIDTH*2)//block_size)]
     # blocks = [Block(0,HEIGHT - block_size, block_size)]
     
@@ -411,6 +464,10 @@ def main(window):
                     objects.append(saw)
                 elif random.randint(0, 5) % 2 == 0:
                     speed = SpeedPotion(usable_x + 35, usable_y - 64 + 16, 16, 16)
+                    speed.loop()
+                    objects.append(speed)
+                elif random.randint(0, 7) % 4 == 0:
+                    speed = JumpPotion(usable_x + 35, usable_y - 64 + 16, 16, 16)
                     speed.loop()
                     objects.append(speed)
             block += 1
@@ -446,12 +503,13 @@ def main(window):
         #         pass
         #     else:
         #         pass
+        
         saw.loop()
         speed.loop()
         for i in objects:
-            if isinstance(i, Saw) or isinstance(i, SpeedPotion):
+            if isinstance(i, Saw) or isinstance(i, SpeedPotion) or isinstance(i, JumpPotion):
                 i.loop()
-            if isinstance(i, SpeedPotion):
+            if isinstance(i, SpeedPotion) or isinstance(i, JumpPotion):
                 if i.addon == 0:
                     objects.pop(objects.index(i))
                 
@@ -464,9 +522,11 @@ def main(window):
                 #     i.animation_count = 0
                 #     i.image = i.saw["on"][i.animation_count]
                 #     # print("set 0")
+        # for i in range(0, player.health):
+        #     objects.append(SpeedPotion(-100 - i*20, -100, 16, 16))
         movement(player, objects)
         # collision_vertical(player, floor, 1)
-        draw(window, bg, bg_img, player, objects, offset_x, offset_y)
+        draw(window, bg, bg_img, player, hearts,objects, offset_x, offset_y)
         if (player.rect.right - offset_x >= WIDTH - scroll_area_w and player.x_vel > 0) or (player.rect.left - offset_x <= scroll_area_w and player.x_vel < 0):
             offset_x += player.x_vel
         if (player.rect.top - offset_y >= HEIGHT - scroll_area_h and player.y_vel > 0) or (player.rect.bottom - offset_y <= scroll_area_h and player.y_vel < 0):
