@@ -91,6 +91,7 @@ class Player(pygame.sprite.Sprite):
         self.speed_potion = 0
         self.y_addon = 1
         self.health = 10
+        self.cooldown = 5
         
     def is_hit(self):
         self.hit = True
@@ -335,7 +336,7 @@ def check_collision(player, objects, dx):
     player.update()
     return collided
 
-def movement(player, objects):
+def movement(player, objects, fps):
     key = pygame.key.get_pressed()
     player.x_vel = 0
     collide_left = check_collision(player, objects, -player_vel )
@@ -347,14 +348,23 @@ def movement(player, objects):
     collide_vertical = collision_vertical(player, objects, player.y_vel)
     to_check = [collide_left, collide_right, *collide_vertical]
     count = 0
+    clock = pygame.time.Clock()
     for obj in to_check:
+        # clock.tick(fps)
         if obj and obj.name == "saw":
-            player.x_vel -= 5
-            player.jump_intensity = 10
-            player.x_acc = 1
-            player.y_addon = 1
-            player.health -= 1
-            player.is_hit()
+            if player.cooldown == 5:
+                player.x_vel -= 5
+                player.jump_intensity = 10
+                player.x_acc = 1
+                player.y_addon = 1
+                player.health -= 1
+                player.is_hit()
+                player.cooldown = 0
+                # print("reset")
+            else:
+                clock.tick(60)
+                player.cooldown += 0.5
+            print(player.cooldown)
         if obj and obj.name == "platform":
             if player.y_vel == 0:
                 player.jump_intensity = 13
@@ -438,6 +448,7 @@ def main(window):
     clock = pygame.time.Clock()
     bg, bg_img = get_bg("Brown.png")
     floor_dimension = HEIGHT + 30
+
     run = True
     offset_x = -150
     offset_y = -80
@@ -462,7 +473,7 @@ def main(window):
             usable_y = objects[objects.index(i) - 1].y
             # print(i)
             if usable_y < 200:
-                if random.randint(0, 2) % 2 == 0:
+                if random.randint(0, 9) % 5 == 0:
                     saw = Saw(usable_x - 50, usable_y - 64, 38, 38)
                     saw.loop()
                     objects.append(saw)
@@ -483,11 +494,12 @@ def main(window):
     # objects = [*floor, Block(0, floor_dimension - block_size*2, block_size), Block(block_size*3, floor_dimension - block_size*4, block_size), Block(block_size*3, floor_dimension - block_size*5, block_size), Block(block_size*2, floor_dimension - block_size*7, block_size), fire, finish_line]
     scroll_area_w = 200
     scroll_area_h = 120
+    # l = 0
     while run:
         if player.health <= 0:
             run = False
             gameover(window)
-        clock.tick(FPS)
+        # clock.tick(FPS)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 run = False
@@ -530,7 +542,7 @@ def main(window):
                 #     # print("set 0")
         # for i in range(0, player.health):
         #     objects.append(SpeedPotion(-100 - i*20, -100, 16, 16))
-        movement(player, objects)
+        movement(player, objects, FPS)
         # collision_vertical(player, floor, 1)
         draw(window, bg, bg_img, player, hearts, objects, offset_x, offset_y)
         if (player.rect.right - offset_x >= WIDTH - scroll_area_w and player.x_vel > 0) or (player.rect.left - offset_x <= scroll_area_w and player.x_vel < 0):
