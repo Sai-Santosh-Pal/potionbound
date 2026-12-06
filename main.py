@@ -75,7 +75,7 @@ class Player(pygame.sprite.Sprite):
     ANIMATION_DELAY = 1
 
     def __init__(self, x, y, width, height):
-        super().__init__()
+        super().__init__() 
         self.rect = pygame.Rect(x, y, width, height)
         self.x_vel = 0
         self.y_vel = 0
@@ -430,6 +430,10 @@ def generate_map(floor, block_size, game_size):
     # fire.loop()
     return map
 
+def gameover(window):
+    print("gameover")
+    main(window)
+
 def main(window):
     clock = pygame.time.Clock()
     bg, bg_img = get_bg("Brown.png")
@@ -480,6 +484,9 @@ def main(window):
     scroll_area_w = 200
     scroll_area_h = 120
     while run:
+        if player.health <= 0:
+            run = False
+            gameover(window)
         clock.tick(FPS)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -503,7 +510,6 @@ def main(window):
         #         pass
         #     else:
         #         pass
-        
         saw.loop()
         speed.loop()
         for i in objects:
@@ -526,7 +532,7 @@ def main(window):
         #     objects.append(SpeedPotion(-100 - i*20, -100, 16, 16))
         movement(player, objects)
         # collision_vertical(player, floor, 1)
-        draw(window, bg, bg_img, player, hearts,objects, offset_x, offset_y)
+        draw(window, bg, bg_img, player, hearts, objects, offset_x, offset_y)
         if (player.rect.right - offset_x >= WIDTH - scroll_area_w and player.x_vel > 0) or (player.rect.left - offset_x <= scroll_area_w and player.x_vel < 0):
             offset_x += player.x_vel
         if (player.rect.top - offset_y >= HEIGHT - scroll_area_h and player.y_vel > 0) or (player.rect.bottom - offset_y <= scroll_area_h and player.y_vel < 0):
